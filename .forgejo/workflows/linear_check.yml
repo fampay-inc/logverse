@@ -1,0 +1,41 @@
+name: Check if PR linked to linear issue
+on:
+  pull_request_sync:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    
+    types:
+      - opened
+      - reopened
+
+jobs:
+  linear-issue-link-check:
+    runs-on: self-hosted
+    env:
+      LINEAR_TOKEN: ${{ secrets.LINEAR_TOKEN }}
+    steps:
+      - name: Check if linear issue attached
+        run: |
+          # Get the PR Link
+          export PR_LINK=${{ github.event.pull_request.html_url }}
+
+          # Check if the PR link is an attachment of any linear issue
+          response=$(curl --request POST --header 'content-type: application/json' --header "Authorization: $LINEAR_TOKEN" --url 'https://api.linear.app/graphql' --data "{\"query\":\"query Query { attachmentsForURL(url: \\\"${PR_LINK}\\\") { edges { cursor } }}\",\"variables\":{}}")
+          # checking length of edges, if 0 then no linear issue attached
+          length=$(echo $response | jq '.data.attachmentsForURL.edges | length')
+
+          if [ "$length" -eq 0 ]; then
+          # comment issue
+          response=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Authorization: token ${{ secrets.FORGEJO_TOKEN }}" -H 'Content-Type: application/json' -d "{\"body\": \"Please link this PR to a linear issue\"}" "https://${{ secrets.FORGEJO_BASE_URL }}/api/v1/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/comments")
+
+            if [ "$response" -eq 201 ]; then
+              echo "Comment posted successfully."
+              exit 0 
+            else
+              echo "Failed to post comment. HTTP status code: $response"
+              exit 1 
+            fi
+          fi
