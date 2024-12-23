@@ -52,7 +52,8 @@ func main() {
 
 	// The client and worker are heavyweight objects that should be created once per process.
 	c, err := client.Dial(client.Options{
-		HostPort: cfg.TemporalAddress,
+		HostPort:  cfg.TemporalAddress,
+		Namespace: "logverse",
 		MetricsHandler: sdktally.NewMetricsHandler(config.NewPrometheusScope(logger, prometheus.Configuration{
 			ListenAddress: "0.0.0.0:9090",
 			TimerType:     "histogram",
