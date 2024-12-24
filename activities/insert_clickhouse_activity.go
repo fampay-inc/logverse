@@ -50,7 +50,7 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	metricsHandler.WithTags(map[string]string{
 		"service": input.Service,
 		"table":   input.ServiceTable,
-	}).Counter("log_ingestion_count").Inc(int64(len(*s3Uris)))
+	}).Counter("key_ingestion_count").Inc(int64(len(*s3Uris)))
 
 	return nil
 }
