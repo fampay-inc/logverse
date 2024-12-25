@@ -8,8 +8,8 @@ RUN go mod tidy
 
 COPY . ./
 
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /worker worker/main.go
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o /client init/main.go
+RUN CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -o /worker worker/main.go
+RUN CGO_ENABLED=1 GOOS=linux GOARCH=amd64 go build -o /client init/main.go
 
 FROM alpine:3.21.0
 
