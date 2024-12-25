@@ -16,15 +16,15 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, input model.S3Query, service s
 	var fetchResult model.S3ListResult
 
 	retryPolicy := &temporal.RetryPolicy{
-		InitialInterval:    5 * time.Second,   // Wait 5 seconds before the first retry
-		BackoffCoefficient: 2.0,               // Double the wait time between each retry
-		MaximumInterval:    300 * time.Second, // Cap the maximum wait time to 5 minutes
-		MaximumAttempts:    5,                 // Retry up to 5 times before giving up
+		InitialInterval:    5 * time.Second, // Wait 5 seconds before the first retry
+		BackoffCoefficient: 2.0,             // Double the wait time between each retry
+		MaximumInterval:    time.Hour,
+		MaximumAttempts:    5, // Retry up to 5 times before giving up
 	}
 
 	activityOptions := workflow.ActivityOptions{
-		StartToCloseTimeout: time.Minute * 10, // Allow up to 10 minutes for the activity to complete
-		RetryPolicy:         retryPolicy,      // Use the custom retry policy defined above
+		StartToCloseTimeout: time.Hour,
+		RetryPolicy:         retryPolicy, // Use the custom retry policy defined above
 	}
 
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
