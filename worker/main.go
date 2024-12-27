@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"logverse/activities"
 	"logverse/config"
 	"logverse/workflow"
@@ -9,7 +10,9 @@ import (
 	"github.com/getsentry/sentry-go"
 	"github.com/uber-go/tally/v4/prometheus"
 	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/contrib/opentelemetry"
 	sdktally "go.temporal.io/sdk/contrib/tally"
+	"go.temporal.io/sdk/interceptor"
 	"go.temporal.io/sdk/worker"
 )
 
@@ -38,8 +41,15 @@ func main() {
 	cfg := config.GetConfig()
 	cfg.Release = release
 	logger := config.GetLogger()
-	tracerProvider := config.InitTracer(cfg)
+	tracerProvider, err := config.InitTracer(cfg)
+	if err != nil {
+		logger.Fatalf("Failed to initialize tracer: %v", err)
+	}
 	defer tracerProvider()
+	tracingInterceptor, err := opentelemetry.NewTracingInterceptor(opentelemetry.TracerOptions{})
+	if err != nil {
+		log.Fatalf("failed to create tracing interceptor: %v", err)
+	}
 	// panic recovery
 	panicked := true
 	defer func() {
@@ -58,6 +68,9 @@ func main() {
 			ListenAddress: "0.0.0.0:9090",
 			TimerType:     "histogram",
 		})),
+		Interceptors: []interceptor.ClientInterceptor{
+			tracingInterceptor,
+		},
 	})
 	if err != nil {
 		logger.Fatal("Unable to create client:", err)
@@ -66,7 +79,11 @@ func main() {
 
 	taskQueue := "logverse-queue"
 
-	w := worker.New(c, taskQueue, worker.Options{})
+	w := worker.New(c, taskQueue, worker.Options{
+		Interceptors: []interceptor.WorkerInterceptor{
+			tracingInterceptor,
+		},
+	})
 
 	RegisterWorkflowAndActivity(w, logger)
 

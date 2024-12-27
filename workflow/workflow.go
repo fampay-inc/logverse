@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"iter"
 	activity "logverse/activities"
 	"logverse/config"
 	"logverse/model"
@@ -10,8 +11,26 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+func batchIterator[T any](items []T, batchSize int) iter.Seq[[]T] {
+	return func(yield func([]T) bool) {
+		for i := 0; i < len(items); i += batchSize {
+			end := i + batchSize
+			if end > len(items) {
+				end = len(items)
+			}
+			if !yield(items[i:end]) {
+				return
+			}
+		}
+	}
+}
+
+// SyncLogsS3ToCHWorkflow synchronizes logs from S3 to ClickHouse for a given service.
+// It fetches S3 keys, processes them in batches, and inserts the data into ClickHouse.
+// The workflow continues as new after processing, allowing for continuous synchronization.
 func SyncLogsS3ToCHWorkflow(ctx workflow.Context, input model.S3Query, service string, serviceTable string) error {
-	workflow.GetLogger(ctx).Info("SyncLogsS3ToCHWorkflow started", "for bucket", input.Bucket, "for service", service)
+	logger := workflow.GetLogger(ctx)
+	logger.Info("SyncLogsS3ToCHWorkflow started", "for bucket", input.Bucket, "for service", service)
 
 	var fetchResult model.S3ListResult
 
@@ -32,7 +51,7 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, input model.S3Query, service s
 	// Execute the FetchS3KeysActivity
 	err := workflow.ExecuteActivity(ctx, activity.FetchS3KeysActivity, input).Get(ctx, &fetchResult)
 	if err != nil {
-		workflow.GetLogger(ctx).Error("SyncLogsS3ToCHWorkflow failed", "error", err)
+		logger.Error("SyncLogsS3ToCHWorkflow failed", "error", err)
 		return err
 	}
 
@@ -41,31 +60,39 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, input model.S3Query, service s
 
 	// Check if any keys were fetched
 	if fetchResult.GetCount() > 0 {
-		// Execute the InsertClickhouseActivity to insert the fetched keys into ClickHouse
-		clickHouseInput := model.InsertClickhouseRowInput{
-			Res:          fetchResult,
-			ServiceTable: serviceTable,
-			Service:      service,
-		}
-		err := workflow.ExecuteActivity(ctx, activity.InsertClickhouseActivity, clickHouseInput).Get(ctx, nil)
-		if err != nil {
-			workflow.GetLogger(ctx).Error("Failed to insert S3 Keys into Clickhouse", "error", err)
-			return err
+		// Process files in batches of 100
+		batchSize := 100
+		for batch := range batchIterator(fetchResult.Keys, batchSize) {
+			clickHouseInput := model.InsertClickhouseRowInput{
+				Res: model.S3ListResult{
+					Keys:   batch,
+					Bucket: fetchResult.Bucket,
+				},
+				ServiceTable: serviceTable,
+				Service:      service,
+			}
+
+			err := workflow.ExecuteActivity(ctx, activity.InsertClickhouseActivity, clickHouseInput).Get(ctx, nil)
+			if err != nil {
+				logger.Error("Failed to insert S3 Keys into Clickhouse", "error", err)
+				return err
+			}
+
+			logger.Info("Processed batch", "count", len(batch))
 		}
 
-		workflow.GetLogger(ctx).Info("Processed keys", "count", fetchResult.GetCount(), "cursor", fetchResult.GetCursor())
+		logger.Info("Processed keys", "count", fetchResult.GetCount(), "cursor", fetchResult.GetCursor())
 
 		if fetchResult.GetCount() < config.S3_LIST_MAX_COUNT {
-			workflow.GetLogger(ctx).Info("cursor", fetchResult.GetCursor())
+			logger.Info("cursor", fetchResult.GetCursor())
 			delay = 5 * time.Minute
 		}
 	} else {
-		// If no keys were fetched, log and set a 5-minute delay
-		workflow.GetLogger(ctx).Info("No keys fetched, sleeping for 5 minutes")
+		logger.Info("No keys fetched, sleeping for 5 minutes")
 		delay = 5 * time.Minute
 	}
 
-	workflow.GetLogger(ctx).Info("SyncLogsS3ToCHWorkflow run completed.", "New delay: ", delay)
+	logger.Info("SyncLogsS3ToCHWorkflow run completed.", "New delay: ", delay)
 
 	workflow.Sleep(ctx, delay)
 

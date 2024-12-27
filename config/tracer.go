@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/getsentry/sentry-go"
@@ -11,13 +12,13 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"
 )
 
-func InitTracer(config *Config) func() {
-	// Initialize sentry+otel only when the environment in not local
-	// As we can debug it using local logs
+func InitTracer(config *Config) (func(), error) {
+	// Initialize Sentry and OTEL only when the environment is not local
 	if strings.EqualFold(config.DGN, "local") {
-		return func() {}
+		return func() {}, nil
 	}
-	// Initialize sentry
+
+	// Initialize Sentry
 	err := sentry.Init(sentry.ClientOptions{
 		Dsn:              config.SentryDSN,
 		Debug:            config.SentryDebug,
@@ -27,38 +28,35 @@ func InitTracer(config *Config) func() {
 		EnableTracing:    true,
 		TracesSampleRate: 1.0,
 		BeforeSendTransaction: func(event *sentry.Event, hint *sentry.EventHint) *sentry.Event {
-			// OTEL send transaction based on TracesSampleRate.
-			// When we set value of TracesSampleRate to low, it does not send transaction associated with error event to sentry.
-			// This cause issue on sentry, as we were not able see to any span (DB calls and external service calls).
+			// Ensure spans are sent with error events
 			return event
 		},
 	})
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("failed to initialize Sentry: %w", err)
 	}
 
 	// Initialize OTEL
-	// Define name and other required stuff
 	r, err := resource.Merge(
 		resource.Default(),
 		resource.NewWithAttributes(
 			semconv.SchemaURL,
-			semconv.ServiceName(config.Name),
+			semconv.ServiceNameKey.String(config.Name),
 		),
 	)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("failed to create OTEL resource: %w", err)
 	}
-	// Initialize trace provider with sentry span processor and defined service resource
+
 	tp := oteltrace.NewTracerProvider(
 		oteltrace.WithSpanProcessor(sentryotel.NewSentrySpanProcessor()),
 		oteltrace.WithResource(r),
 	)
 	otel.SetTracerProvider(tp)
-	// Set sentry as trace propagator
 	otel.SetTextMapPropagator(sentryotel.NewSentryPropagator())
-	// Return sentry buffer flusher
+
+	// Return the Sentry flush function
 	return func() {
 		sentry.Flush(config.SentryContextTimeout)
-	}
+	}, nil
 }

@@ -35,6 +35,7 @@ func listS3Keys(ctx context.Context, params model.S3Query, maxKeys uint16) (mode
 
 	result.Bucket = params.Bucket
 	result.ProcessS3ListResult(resp)
+	result.UpdateCursor(params.Cursor)
 	return result, nil
 }
 

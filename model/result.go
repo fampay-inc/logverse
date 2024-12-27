@@ -12,15 +12,24 @@ import (
 type S3ListResult struct {
 	Keys   []string // List of S3 URIs corresponding to the objects found in the bucket.
 	Bucket string
+	Cursor string
+}
+
+// UpdateCursor updates the Cursor field based on the Keys slice.
+// If Keys is non-empty, Cursor is set to the last key.
+// Otherwise, it falls back to the provided previousCursor.
+func (s *S3ListResult) UpdateCursor(previousCursor string) {
+	if len(s.Keys) > 0 {
+		s.Cursor = s.Keys[len(s.Keys)-1]
+	} else {
+		s.Cursor = previousCursor
+	}
 }
 
 // GetCursor returns the last key in the Keys slice, which represents
 // the cursor for pagination. If there are no keys, it returns an empty string.
 func (s *S3ListResult) GetCursor() string {
-	if len(s.Keys) == 0 {
-		return ""
-	}
-	return s.Keys[len(s.Keys)-1]
+	return s.Cursor
 }
 
 // GetCount returns the number of keys stored in the Keys slice as a uint16.
