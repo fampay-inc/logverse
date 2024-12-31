@@ -2,7 +2,6 @@ package config
 
 import (
 	"context"
-	"crypto/tls"
 
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
@@ -11,10 +10,6 @@ import (
 func GetClickhouseClient() (driver.Conn, error) {
 	cfg := GetConfig()
 	logger := GetLogger()
-	var tlsConfig *tls.Config
-	if !cfg.Debug {
-		tlsConfig = &tls.Config{InsecureSkipVerify: true}
-	}
 
 	conn, err := clickhouse.Open(&clickhouse.Options{
 		Addr: []string{cfg.ClickHouseConfg.Address},
@@ -31,8 +26,7 @@ func GetClickhouseClient() (driver.Conn, error) {
 				{Name: cfg.Name, Version: cfg.Release},
 			},
 		},
-		Debug: cfg.Debug,
-		TLS:   tlsConfig,
+		Debug: false,
 	})
 
 	if err != nil {
