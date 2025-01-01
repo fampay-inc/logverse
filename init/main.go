@@ -38,11 +38,19 @@ func main() {
 	cursor := flag.String("cursor", "", "Cursor for starting point in the S3 path (optional)")
 	service := flag.String("service", "", "Name of the service")
 	service_table := flag.String("service_table", "", "Name of the ClickHouse table to insert in for service")
+	workflow_prefix := flag.String("workflow_prefix", "", "Workflow Prefix [OPTIONAL]")
 	flag.Parse()
 
 	// ONLY Bucket, pathPattern, Service Name and Service Table is required. Cursor can be empty, it will then start from Path Pattern
 	if *bucket == "" || *pathPattern == "" || *service == "" || *service_table == "" {
 		logger.Fatal("Missing required flags: --s3-bucket, --path-pattern, --service and --service_table are mandatory")
+	}
+
+	var workflowID string
+	if *workflow_prefix != "" {
+		workflowID = *workflow_prefix + *service_table
+	} else {
+		workflowID = "fetch-S3-keys-" + *service_table
 	}
 
 	input := model.S3Query{
@@ -51,7 +59,7 @@ func main() {
 		Cursor:   *cursor,
 	}
 	options := client.StartWorkflowOptions{
-		ID:        "fetch-S3-keys-" + *service_table,
+		ID:        workflowID,
 		TaskQueue: "logverse-queue",
 	}
 
