@@ -6,8 +6,24 @@ import (
 	"logverse/config"
 	"logverse/model"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
+	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
+	"github.com/oklog/ulid/v2"
 	"go.temporal.io/sdk/activity"
 )
+
+var logQuery string = `INSERT INTO temporal_s3_ingest_logs (id, batch_id, file_name, status) VALUES (@id, @batchId, @filename, @status)`
+
+func logS3file(ctx context.Context, conn driver.Conn, id, batchId ulid.ULID, filename, status string) error {
+	err := conn.Exec(
+		ctx, logQuery,
+		clickhouse.Named("id", id.String()),
+		clickhouse.Named("batchId", batchId.String()),
+		clickhouse.Named("filename", filename),
+		clickhouse.Named("status", status),
+	)
+	return err
+}
 
 func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseRowInput) error {
 	conn, connErr := config.GetClickhouseClient()
@@ -18,17 +34,33 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	}
 
 	s3Uris := input.Res.GetS3URIs()
+	dummy := false
+
+	s3IngestQuery := "INSERT INTO %s SELECT * FROM s3('%s', 'LineAsString')"
+
+	if dummy {
+		s3IngestQuery = "INSERT INTO %s (raw) VALUES ('%s')"
+	}
+	batchId := ulid.Make()
 
 	// Loop over the provided keys and insert each into ClickHouse
 	for _, key := range *s3Uris {
+		id := ulid.Make()
+		if err := logS3file(ctx, conn, id, batchId, key, "init"); err != nil {
+			activity.GetLogger(ctx).Error("Failed to log start for key %s: %v", key, err)
+		}
+
 		query := fmt.Sprintf(
-			"INSERT INTO %s SELECT * FROM s3('%s', 'LineAsString')",
+			s3IngestQuery,
 			input.ServiceTable,
 			key,
 		)
 		if err := conn.Exec(ctx, query); err != nil {
 			activity.GetLogger(ctx).Error("Failed to execute query for key %s: %w", key, err)
+			logS3file(ctx, conn, id, batchId, key, "error")
 			return err
+		} else {
+			logS3file(ctx, conn, id, batchId, key, "success")
 		}
 	}
 

@@ -41,37 +41,46 @@ func main() {
 	cfg := config.GetConfig()
 	cfg.Release = release
 	logger := config.GetLogger()
-	tracerProvider, err := config.InitTracer(cfg)
-	if err != nil {
-		logger.Fatalf("Failed to initialize tracer: %v", err)
-	}
-	defer tracerProvider()
-	tracingInterceptor, err := opentelemetry.NewTracingInterceptor(opentelemetry.TracerOptions{})
-	if err != nil {
-		log.Fatalf("failed to create tracing interceptor: %v", err)
-	}
-	// panic recovery
-	panicked := true
-	defer func() {
-		if r := recover(); r != nil || panicked {
-			err := fmt.Errorf("panic: %v", r)
-			sentry.CaptureException(err)
-			panic(err)
-		}
-	}()
 
+	clientInterceptors := []interceptor.ClientInterceptor{}
+	workerInterceptors := []interceptor.WorkerInterceptor{}
+
+	if cfg.SentryDSN != "" {
+		tracerProvider, err := config.InitTracer(cfg)
+		if err != nil {
+			logger.Fatalf("Failed to initialize tracer: %v", err)
+		}
+		defer tracerProvider()
+		tracingInterceptor, err := opentelemetry.NewTracingInterceptor(opentelemetry.TracerOptions{})
+		if err != nil {
+			log.Fatalf("failed to create tracing interceptor: %v", err)
+		}
+		// panic recovery
+		panicked := true
+		defer func() {
+			if r := recover(); r != nil || panicked {
+				err := fmt.Errorf("panic: %v", r)
+				sentry.CaptureException(err)
+				panic(err)
+			}
+		}()
+		clientInterceptors = []interceptor.ClientInterceptor{
+			tracingInterceptor,
+		}
+		workerInterceptors = []interceptor.WorkerInterceptor{
+			tracingInterceptor,
+		}
+		panicked = false
+	}
 	// The client and worker are heavyweight objects that should be created once per process.
 	c, err := client.Dial(client.Options{
 		HostPort:  cfg.TemporalAddress,
-		Namespace: "logverse",
+		Namespace: cfg.TemporalNamespace,
 		MetricsHandler: sdktally.NewMetricsHandler(config.NewPrometheusScope(logger, prometheus.Configuration{
 			ListenAddress: "0.0.0.0:9090",
 			TimerType:     "histogram",
 		})),
-		Interceptors: []interceptor.ClientInterceptor{
-			tracingInterceptor,
-		},
-	})
+		Interceptors: clientInterceptors})
 	if err != nil {
 		logger.Fatal("Unable to create client:", err)
 	}
@@ -80,10 +89,7 @@ func main() {
 	taskQueue := "logverse-queue"
 
 	w := worker.New(c, taskQueue, worker.Options{
-		Interceptors: []interceptor.WorkerInterceptor{
-			tracingInterceptor,
-		},
-	})
+		Interceptors: workerInterceptors})
 
 	RegisterWorkflowAndActivity(w, logger)
 
@@ -91,5 +97,4 @@ func main() {
 	if err != nil {
 		logger.Fatal("Unable to start worker:", err)
 	}
-	panicked = false
 }

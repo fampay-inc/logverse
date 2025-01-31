@@ -65,7 +65,7 @@ func main() {
 
 	c, err := client.Dial(client.Options{
 		HostPort:  cfg.TemporalAddress,
-		Namespace: "logverse",
+		Namespace: cfg.TemporalNamespace,
 	})
 	if err != nil {
 		logger.Fatal("Unable to create client:", err)

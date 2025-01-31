@@ -22,20 +22,21 @@ type Config struct {
 	LogLevel string `env:"LOG_LEVEL" envDefault:"DEBUG"`
 	AppEnv   string `env:"APP_ENV" envDefault:"local"`
 
-	SentryDSN            string        `env:"SENTRY_DSN" envDefault:"https://d5fd9c185b7e256b084cec39c15192ec@sentry.fampay.co/34"`
+	SentryDSN            string        `env:"SENTRY_DSN" envDefault:""`
 	SentryContextTimeout time.Duration `env:"SENTRY_CONTEXT_TIMEOUT" envDefault:"5s"`
-	SentryDebug          bool          `env:"SENTRY_DEBUG" envDefault:"true"`
+	SentryDebug          bool          `env:"SENTRY_DEBUG" envDefault:"false"`
 
 	ClickHouseConfg struct {
-		Address  string `env:"CLICKHOUSE_DB_ADDRESS" envDefault:"127.0.0.1:19000"` // ClickHouse DB Address
+		Address  string `env:"CLICKHOUSE_DB_ADDRESS" envDefault:"127.0.0.1:9000"` // ClickHouse DB Address
 		Username string `env:"CLICKHOUSE_DB_USERNAME"`
 		Password string `env:"CLICKHOUSE_DB_PASSWORD"`
-		Database string `env:"CLICKHOUSE_DB_DATABASE" envDefault:"logverse"` // ClickHouse DB Database Name
+		Database string `env:"CLICKHOUSE_DB_DATABASE" envDefault:"default"` // ClickHouse DB Database Name
 	}
 
-	TemporalAddress string `env:"TEMPORAL_ADDRESS" envDefault:"127.0.0.1:7233"` // Temporal Address through which accept requests
-	Release         string
-	Timezone        string `env:"TIMEZONE" envDefault:"Asia/Kolkata"` // Timezone for the service
+	TemporalAddress   string `env:"TEMPORAL_ADDRESS" envDefault:"127.0.0.1:7233"`
+	TemporalNamespace string `env:"TEMPORAL_NAMESPACE" envDefault:"default"`
+	Release           string
+	Timezone          string `env:"TIMEZONE" envDefault:"Asia/Kolkata"` // Timezone for the service
 }
 
 func GetConfig() *Config {
