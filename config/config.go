@@ -15,9 +15,11 @@ const (
 var globalConfig *Config
 var initConfigOnce sync.Once
 
+var TaskQueue string = "logverse-queue"
+
 type Config struct {
 	Name     string `env:"NAME" envDefault:"Logverse"`
-	Debug    bool   `env:"DEBUG" envDefault:"true"`
+	Debug    bool   `env:"DEBUG" envDefault:"false"`
 	DGN      string `env:"DGN" envDefault:"PROD"`
 	LogLevel string `env:"LOG_LEVEL" envDefault:"DEBUG"`
 	AppEnv   string `env:"APP_ENV" envDefault:"local"`

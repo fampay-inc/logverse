@@ -13,6 +13,7 @@ type S3ListResult struct {
 	Keys   []string // List of S3 URIs corresponding to the objects found in the bucket.
 	Bucket string
 	Cursor string
+	Stop   bool
 }
 
 // UpdateCursor updates the Cursor field based on the Keys slice.
@@ -37,10 +38,24 @@ func (s *S3ListResult) GetCount() uint16 {
 	return uint16(len(s.Keys))
 }
 
-func (s *S3ListResult) ProcessS3ListResult(response *s3.ListObjectsV2Output) {
+// Last returns the last entry in s3 result set
+func (s *S3ListResult) LastKey() string {
+	return s.Keys[(len(s.Keys))-1]
+}
+
+// First returns first key in s3 result
+func (s *S3ListResult) FirstKey() string {
+	return s.Keys[0]
+}
+
+func (s *S3ListResult) ProcessS3ListResult(response *s3.ListObjectsV2Output, stopAt string) bool {
 	for _, item := range response.Contents {
+		if *item.Key == stopAt {
+			return true
+		}
 		s.Keys = append(s.Keys, *item.Key)
 	}
+	return false
 }
 
 // Generate the S3 URIs based on the endpoint. Default: s3

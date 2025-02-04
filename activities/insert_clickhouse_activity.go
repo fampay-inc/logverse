@@ -12,17 +12,36 @@ import (
 	"go.temporal.io/sdk/activity"
 )
 
-var logQuery string = `INSERT INTO temporal_s3_ingest_logs (id, batch_id, file_name, status) VALUES (@id, @batchId, @filename, @status)`
+var logQuery string = `INSERT INTO temporal_s3_ingest_logs (id, batch_id, file_name, status, table) VALUES (@id, @batchId, @filename, @status, @table)`
 
-func logS3file(ctx context.Context, conn driver.Conn, id, batchId ulid.ULID, filename, status string) error {
+func logS3file(ctx context.Context, conn driver.Conn, id, batchId ulid.ULID, filename, status, table string) error {
 	err := conn.Exec(
 		ctx, logQuery,
 		clickhouse.Named("id", id.String()),
 		clickhouse.Named("batchId", batchId.String()),
 		clickhouse.Named("filename", filename),
 		clickhouse.Named("status", status),
+		clickhouse.Named("table", table),
 	)
 	return err
+}
+
+func isFileProcessed(ctx context.Context, conn driver.Conn, table, filename string) (bool, error) {
+	s3FindFileQuery := "SELECT count(*) FROM temporal_s3_ingest_logs WHERE table = @table and file_name = @file_name and status = 'success'"
+
+	var count uint64
+	err := conn.QueryRow(
+		ctx, s3FindFileQuery,
+		clickhouse.Named("table", table),
+		clickhouse.Named("file_name", filename),
+	).Scan(&count)
+
+	if err != nil {
+		activity.GetLogger(ctx).Error("msg=isFileProcessed query failed, err=%s", err)
+		return false, err
+	}
+
+	return count > 0, nil
 }
 
 func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseRowInput) error {
@@ -34,7 +53,7 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	}
 
 	s3Uris := input.Res.GetS3URIs()
-	dummy := false
+	dummy := config.GetConfig().Debug
 
 	s3IngestQuery := "INSERT INTO %s SELECT * FROM s3('%s', 'LineAsString')"
 
@@ -46,7 +65,14 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	// Loop over the provided keys and insert each into ClickHouse
 	for _, key := range *s3Uris {
 		id := ulid.Make()
-		if err := logS3file(ctx, conn, id, batchId, key, "init"); err != nil {
+
+		// check file already processed
+		if ok, _ := isFileProcessed(ctx, conn, input.ServiceTable, key); ok {
+			activity.GetLogger(ctx).Info("msg=file previously processed", "filename", key)
+			continue
+		}
+
+		if err := logS3file(ctx, conn, id, batchId, key, "init", input.ServiceTable); err != nil {
 			activity.GetLogger(ctx).Error("Failed to log start for key %s: %v", key, err)
 		}
 
@@ -57,10 +83,10 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 		)
 		if err := conn.Exec(ctx, query); err != nil {
 			activity.GetLogger(ctx).Error("Failed to execute query for key %s: %w", key, err)
-			logS3file(ctx, conn, id, batchId, key, "error")
+			logS3file(ctx, conn, id, batchId, key, "error", input.ServiceTable)
 			return err
 		} else {
-			logS3file(ctx, conn, id, batchId, key, "success")
+			logS3file(ctx, conn, id, batchId, key, "success", input.ServiceTable)
 		}
 	}
 
@@ -75,13 +101,11 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	// Update the metrics with service and table information
 	metricsHandler := activity.GetMetricsHandler(ctx)
 	metricsHandler.WithTags(map[string]string{
-		"service": input.Service,
-		"table":   input.ServiceTable,
+		"table": input.ServiceTable,
 	}).Gauge("log_ingestion_count").Update(float64(count))
 
 	metricsHandler.WithTags(map[string]string{
-		"service": input.Service,
-		"table":   input.ServiceTable,
+		"table": input.ServiceTable,
 	}).Counter("key_ingestion_count").Inc(int64(len(*s3Uris)))
 
 	return nil

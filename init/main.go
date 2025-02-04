@@ -36,13 +36,12 @@ func main() {
 	bucket := flag.String("s3-bucket", "", "Name of the S3 bucket")
 	pathPattern := flag.String("path-pattern", "", "Path pattern to process in the S3 bucket")
 	cursor := flag.String("cursor", "", "Cursor for starting point in the S3 path (optional)")
-	service := flag.String("service", "", "Name of the service")
 	service_table := flag.String("service_table", "", "Name of the ClickHouse table to insert in for service")
 	workflow_prefix := flag.String("workflow_prefix", "", "Workflow Prefix [OPTIONAL]")
 	flag.Parse()
 
 	// ONLY Bucket, pathPattern, Service Name and Service Table is required. Cursor can be empty, it will then start from Path Pattern
-	if *bucket == "" || *pathPattern == "" || *service == "" || *service_table == "" {
+	if *bucket == "" || *pathPattern == "" || *service_table == "" {
 		logger.Fatal("Missing required flags: --s3-bucket, --path-pattern, --service and --service_table are mandatory")
 	}
 
@@ -58,9 +57,16 @@ func main() {
 		S3Prefix: *pathPattern,
 		Cursor:   *cursor,
 	}
+
+	in := model.SyncS3LogsWorkflowInp{
+		S3QueryIn:    input,
+		ServiceTable: *service_table,
+		Delay:        0 * time.Minute,
+	}
+
 	options := client.StartWorkflowOptions{
 		ID:        workflowID,
-		TaskQueue: "logverse-queue",
+		TaskQueue: config.TaskQueue,
 	}
 
 	c, err := client.Dial(client.Options{
@@ -72,7 +78,7 @@ func main() {
 	}
 	defer c.Close()
 
-	workflowRun, err := c.ExecuteWorkflow(context.Background(), options, workflow.SyncLogsS3ToCHWorkflow, input, *service, *service_table)
+	workflowRun, err := c.ExecuteWorkflow(context.Background(), options, workflow.SyncLogsS3ToCHWorkflow, in)
 	if err != nil {
 		logger.Fatalf("Unable to start ManageS3Keys workflow: %v", err)
 	}

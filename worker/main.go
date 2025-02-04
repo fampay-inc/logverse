@@ -24,15 +24,10 @@ func RegisterWorkflowAndActivity(w worker.Worker, logger *config.StandardLogger)
 
 	// Register Manage S3 Keys Workflow
 	w.RegisterWorkflow(workflow.SyncLogsS3ToCHWorkflow)
-	logger.Info("Registered workflow: SyncLogsS3ToCHWorkflow")
+	w.RegisterActivity(workflow.StartSyncLogsS3CHWorkflowActivity)
 
-	// Register Fetch S3 Keys Activity
 	w.RegisterActivity(activities.FetchS3KeysActivity)
-	logger.Info("Registered activity: FetchS3KeysActivity")
-
-	// Register Insert ClickHouse Activity
 	w.RegisterActivity(activities.InsertClickhouseActivity)
-	logger.Info("Registered activity: InsertClickhouseActivity")
 
 	logger.Info("Successfully registered all workflows and activities.")
 }
@@ -86,9 +81,7 @@ func main() {
 	}
 	defer c.Close()
 
-	taskQueue := "logverse-queue"
-
-	w := worker.New(c, taskQueue, worker.Options{
+	w := worker.New(c, config.TaskQueue, worker.Options{
 		Interceptors: workerInterceptors})
 
 	RegisterWorkflowAndActivity(w, logger)

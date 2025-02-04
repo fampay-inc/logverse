@@ -34,8 +34,12 @@ func listS3Keys(ctx context.Context, params model.S3Query, maxKeys uint16) (mode
 	}
 
 	result.Bucket = params.Bucket
-	result.ProcessS3ListResult(resp)
+	stopped := result.ProcessS3ListResult(resp, params.StopAt)
 	result.UpdateCursor(params.Cursor)
+
+	if stopped {
+		result.Stop = true
+	}
 	return result, nil
 }
 
