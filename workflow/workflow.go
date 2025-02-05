@@ -72,12 +72,6 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 		return err
 	}
 
-	if fetchResult.GetCount() == 0 {
-		logger.Info("msg=Zero new files added")
-		in.Delay = defaultWait
-		return workflow.NewContinueAsNewError(ctx, SyncLogsS3ToCHWorkflow, in)
-	}
-
 	// Check if any keys were fetched
 	// Process files in batches of 100
 	batchSize := 100
@@ -101,7 +95,7 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 
 	logger.Info("msg=processed", "file_count=", fetchResult.GetCount(), "cursor=", fetchResult.GetCursor())
 
-	if fetchResult.GetCount() < config.S3_LIST_MAX_COUNT {
+	if fetchResult.GetCount() < config.S3_LIST_MAX_COUNT && fetchResult.GetCount() > 0 {
 		logger.Info("cursor", fetchResult.GetCursor())
 		in.Delay = defaultWait
 		// This means we have reached the end, here we have edge case with alb logs that
@@ -128,6 +122,10 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 
 	if fetchResult.Stop {
 		return nil
+	}
+
+	if fetchResult.GetCount() == 0 {
+		in.Delay = defaultWait
 	}
 
 	return workflow.NewContinueAsNewError(ctx, SyncLogsS3ToCHWorkflow, in)
