@@ -59,7 +59,7 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 	}
 
 	activityOptions := workflow.ActivityOptions{
-		StartToCloseTimeout: time.Hour,
+		StartToCloseTimeout: 4 * time.Hour,
 		RetryPolicy:         retryPolicy, // Use the custom retry policy defined above
 	}
 
