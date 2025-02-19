@@ -40,7 +40,7 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 	serTable := in.ServiceTable
 	delay := in.Delay
 	defaultWait := 5 * time.Minute
-	retryWait := 15 * time.Minute
+	retryWait := 20 * time.Minute
 
 	logger.Info("msg=SyncLogsS3ToCHWorkflow started", "bucket=", s3Query.Bucket, "table=", serTable, "delay=", delay)
 
@@ -120,7 +120,7 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 	// Continue with new input by restarting the workflow
 	in.S3QueryIn.Cursor = fetchResult.GetCursor()
 
-	if fetchResult.Stop {
+	if s3Query.StopAt != "" {
 		return nil
 	}
 
