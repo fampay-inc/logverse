@@ -63,6 +63,7 @@ func main() {
 		S3QueryIn:    input,
 		ServiceTable: *service_table,
 		Delay:        0 * time.Minute,
+		FileType: *fileType,
 	}
 
 	options := client.StartWorkflowOptions{
