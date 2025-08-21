@@ -38,6 +38,7 @@ func main() {
 	cursor := flag.String("cursor", "", "Cursor for starting point in the S3 path (optional)")
 	service_table := flag.String("service_table", "", "Name of the ClickHouse table to insert in for service")
 	workflow_prefix := flag.String("workflow_prefix", "", "Workflow Prefix [OPTIONAL]")
+	fileType := flag.String("file_type", "line", "Specify the file type: 'line' (default) or 'parquet'")
 	flag.Parse()
 
 	// ONLY Bucket, pathPattern, Service Name and Service Table is required. Cursor can be empty, it will then start from Path Pattern

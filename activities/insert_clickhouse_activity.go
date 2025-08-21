@@ -12,6 +12,8 @@ import (
 	"go.temporal.io/sdk/activity"
 )
 
+const fileTypeParquet = "parquet"
+
 var logQuery string = `INSERT INTO temporal_s3_ingest_logs (id, batch_id, file_name, status, table) VALUES (@id, @batchId, @filename, @status, @table)`
 
 func logS3file(ctx context.Context, conn driver.Conn, id, batchId ulid.ULID, filename, status, table string) error {
@@ -44,7 +46,7 @@ func isFileProcessed(ctx context.Context, conn driver.Conn, table, filename stri
 	return count > 0, nil
 }
 
-func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseRowInput) error {
+func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseRowInput, fileType string) error {
 	conn, connErr := config.GetClickhouseClient()
 
 	if connErr != nil {
@@ -55,8 +57,12 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	s3Uris := input.Res.GetS3URIs()
 	dummy := config.GetConfig().Debug
 
-	s3IngestQuery := "INSERT INTO %s SELECT * FROM s3('%s', 'LineAsString')"
-
+    var s3IngestQuery string
+    if fileType == fileTypeParquet {
+        s3IngestQuery = "INSERT INTO %s SELECT * FROM s3('%s', 'Parquet')"
+	} else {
+		s3IngestQuery = "INSERT INTO %s SELECT * FROM s3('%s', 'LineAsString')"
+	}
 	if dummy {
 		s3IngestQuery = "INSERT INTO %s (raw) VALUES ('%s')"
 	}

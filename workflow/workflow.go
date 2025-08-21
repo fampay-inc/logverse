@@ -84,7 +84,7 @@ func SyncLogsS3ToCHWorkflow(ctx workflow.Context, in model.SyncS3LogsWorkflowInp
 			ServiceTable: serTable,
 		}
 
-		err := workflow.ExecuteActivity(ctx, act.InsertClickhouseActivity, clickHouseInput).Get(ctx, nil)
+        err := workflow.ExecuteActivity(ctx, act.InsertClickhouseActivity, clickHouseInput,in.FileType).Get(ctx, nil)
 		if err != nil {
 			logger.Error("Failed to insert S3 Keys into Clickhouse", "error", err)
 			return err

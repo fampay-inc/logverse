@@ -13,4 +13,5 @@ type SyncS3LogsWorkflowInp struct {
 	S3QueryIn    S3Query
 	ServiceTable string
 	Delay        time.Duration
+	FileType     string
 }
