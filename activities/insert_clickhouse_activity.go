@@ -11,9 +11,6 @@ import (
 	"github.com/oklog/ulid/v2"
 	"go.temporal.io/sdk/activity"
 )
-
-const fileTypeParquet = "parquet"
-
 var logQuery string = `INSERT INTO temporal_s3_ingest_logs (id, batch_id, file_name, status, table) VALUES (@id, @batchId, @filename, @status, @table)`
 
 func logS3file(ctx context.Context, conn driver.Conn, id, batchId ulid.ULID, filename, status, table string) error {
@@ -58,9 +55,12 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	dummy := config.GetConfig().Debug
 
     var s3IngestQuery string
-    if fileType == fileTypeParquet {
-        s3IngestQuery = "INSERT INTO %s SELECT * FROM s3('%s', 'Parquet')"
-	} else {
+	switch fileType {
+	case string(config.Parquet):
+		s3IngestQuery = "INSERT INTO %s SELECT * FROM s3('%s', 'Parquet')"
+	case string(config.JSONEachRow):
+		s3IngestQuery = "INSERT INTO %s SELECT * FROM s3('%s', 'JSONEachRow')"
+	default:
 		s3IngestQuery = "INSERT INTO %s SELECT * FROM s3('%s', 'LineAsString')"
 	}
 	if dummy {
