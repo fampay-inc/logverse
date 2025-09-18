@@ -90,6 +90,10 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 			input.ServiceTable,
 			key,
 		)
+		if args != "" {
+			query = query + " SETTINGS " + args
+			activity.GetLogger(ctx).Info("SQL: ", query)
+		}
 		if err := conn.Exec(ctx, query); err != nil {
 			activity.GetLogger(ctx).Error("Failed to execute query for key %s: %w", key, err)
 			logS3file(ctx, conn, id, batchId, key, "error", input.ServiceTable)
