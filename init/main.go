@@ -39,6 +39,7 @@ func main() {
 	service_table := flag.String("service_table", "", "Name of the ClickHouse table to insert in for service")
 	workflow_prefix := flag.String("workflow_prefix", "", "Workflow Prefix [OPTIONAL]")
 	fileType := flag.String("file_type", string(config.LineAsString), "Specify the file type: 'LineAsString' (default) or 'Parquet' or 'JSONEachRow'")
+	args := flag.String("args", "", "Additional arguments for ClickHouse insertion [OPTIONAL]")
 	flag.Parse()
 
 	// ONLY Bucket, pathPattern, Service Name and Service Table is required. Cursor can be empty, it will then start from Path Pattern
@@ -64,6 +65,7 @@ func main() {
 		ServiceTable: *service_table,
 		Delay:        0 * time.Minute,
 		FileType: *fileType,
+		Args: *args,
 	}
 
 	options := client.StartWorkflowOptions{

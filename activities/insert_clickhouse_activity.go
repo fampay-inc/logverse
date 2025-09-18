@@ -43,7 +43,7 @@ func isFileProcessed(ctx context.Context, conn driver.Conn, table, filename stri
 	return count > 0, nil
 }
 
-func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseRowInput, fileType string) error {
+func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseRowInput, fileType string, args string) error {
 	conn, connErr := config.GetClickhouseClient()
 
 	if connErr != nil {
@@ -65,6 +65,9 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 	}
 	if dummy {
 		s3IngestQuery = "INSERT INTO %s (raw) VALUES ('%s')"
+	}
+	if args != "" {
+		s3IngestQuery = fmt.Sprintf(s3IngestQuery, args, " %s")
 	}
 	batchId := ulid.Make()
 
