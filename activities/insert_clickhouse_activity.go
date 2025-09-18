@@ -67,7 +67,7 @@ func InsertClickhouseActivity(ctx context.Context, input model.InsertClickhouseR
 		s3IngestQuery = "INSERT INTO %s (raw) VALUES ('%s')"
 	}
 	if args != "" {
-		s3IngestQuery = fmt.Sprintf(s3IngestQuery, args, " %s")
+		s3IngestQuery = fmt.Sprintf("%s SETTINGS %s", s3IngestQuery, args)
 	}
 	batchId := ulid.Make()
 
