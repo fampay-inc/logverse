@@ -3,8 +3,8 @@ This repository primarily contains the scripts for Temporal workflows and activt
 
 Example Script running
 ```bash
- go run ./init/main.go --s3-bucket uat-internal-lb-clickhouse-logs \
---path-pattern AWSLogs/661238243294/elasticloadbalancing/ap-south-1/ \
---service westeros
---service_table westeros_alb_logs
+ go run ./init/main.go --s3-bucket logs \
+--path-pattern path/to-logs/ \
+--service xyz-service \
+--service_table xyz_service_logs
 ```

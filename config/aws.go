@@ -28,24 +28,6 @@ func GetS3Client(ctx context.Context) (*s3.Client, error) {
 	return client, nil
 }
 
-// GetS3ClientFromProfile initializes and returns an Amazon S3 client using a specific AWS profile.
-// This function is intended for development and testing environments, where I have used a local AWS profile
-// (e.g., an SSO profile) is used for authentication. The profile must be configured via
-// the command `aws configure sso`.
-//
-// Parameters:
-// - profile: The name of the AWS profile to use for authentication.
-// - ctx: The context for the operation.
-//
-// Example usage:
-//
-//	client, err := GetS3ClientFromProfile("UAT-admin-661238243294", context.Background())
-//	if err != nil {
-//	    log.Fatalf("failed to create S3 client: %v", err)
-//	}
-//
-// Note: Ensure that the AWS CLI or SDK is configured correctly with the required profiles
-// and that the "aws sso login" command is executed if using AWS SSO profiles.
 func GetS3ClientFromProfile(profile string, ctx context.Context) (*s3.Client, error) {
 	cfg, err := config.LoadDefaultConfig(
 		ctx,
